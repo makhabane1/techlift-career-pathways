@@ -1,9 +1,10 @@
-/* Design tokens: warm paper, cobalt ink, and one restrained lime accent.
-   Dark values live in theme.css. Established type scale and spacing rhythm. */
+/* Design tokens: warm paper, cobalt ink, and curated section accents.
+   Dark values live in theme.css. Type scale and spacing rhythm established. */
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap");
 
 :root {
   /* --color tokens -- */
+  /* Base & surfaces -- */
   --bg: #f4efe4;
   --bg-strong: #ebe3d1;
   --surface: #fffdf8;
@@ -12,20 +13,46 @@
   --text: #15181f;
   --text-soft: #4f5563;
   --line: rgba(21, 24, 31, 0.14);
+
+  /* --Brand primary (unchanged) -- */
   --primary: #1d4ed8;
   --primary-dark: #14317f;
   --primary-soft: rgba(29, 78, 216, 0.1);
-  --accent: #c7ef5a;
+
+  /* --Section accent palette (harmonious extensions) -- */
+  /* Career DNA/Map: indigo/blue family */
+  --academic-indigo: #3730a3;
+  --academic-blue-light: #a5f3fc;
+  --academic-blue-soft: rgba(55, 48, 163, 0.1);
+
+  /* Challenge Lab/The Bridge: teal/emerald family */
+  --creative-teal: #14b8a6;
+  --creative-emerald-light: #67e8f9;
+  --creative-emerald-soft: rgba(20, 184, 166, 0.1);
+
+  /* Opportunity Hub/CTAs: warm amber/coral family */
+  --success-amber: #f59e0b;
+  --success-coral-light: #f87171;
+  --success-amber-soft: rgba(245, 158, 11, 0.1);
+
+  /* --Success/Warning (existing) -- */
   --success: #1fa56b;
   --warning: #f7a928;
+
+  /* --Shadow & depth -- */
   --shadow: 0 1px 0 rgba(21, 24, 31, 0.06), 0 22px 44px -28px rgba(21, 24, 31, 0.28);
+  --shadow-sm: 0 1px 0 rgba(21, 24, 31, 0.06), 0 10px 20px -8px rgba(21, 24, 31, 0.16);
+
+  /* --Radius -- */
   --radius: 14px;
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 16px;
+
+  /* --Container -- */
   --container: 1200px;
 
-  /* --spacing scale (4px increment rhythm) -- */
+  /* --Spacing scale (4px increment rhythm) -- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -37,7 +64,7 @@
   --space-9: 48px;
   --space-10: 64px;
 
-  /* --type scale (modular scale: ratio 1.25) -- */
+  /* --Type scale (modular scale: ratio 1.25) -- */
   --type-xs: 0.75rem;      /* 12px */
   --type-sm: 0.875rem;     /* 14px */
   --type-base: 1rem;       /* 16px */

@@ -108,6 +108,105 @@
   background: var(--surface-alt);
 }
 
+/* Step accent colors (Career DNA/Map = indigo, Challenge Lab = teal, Opportunity = amber) */
+.home-step.academic   { color: var(--academic-indigo); }
+.home-step.creative   { color: var(--creative-teal); }
+.home-step.success    { color: var(--success-amber); }
+
+/* Numbered steps with accent borders */
+.home-start.numeric.academic   li::before { border-color: var(--academic-indigo); }
+.home-start.numeric.creative   li::before { border-color: var(--creative-teal); }
+.home-start.numeric.success    li::before { border-color: var(--success-amber); }
+
+/* CTA buttons with section accents */
+.btn-academic { background: var(--academic-indigo); color: white; }
+.btn-creative { background: var(--creative-teal); color: white; }
+.btn-success  { background: var(--success-amber); color: #fff; }
+
+/* Hero CTA specific */
+.home-cta .btn-academic,
+.home-cta .btn-creative,
+.home-cta .btn-success {
+  transition: var(--transition-fast);
+}
+
+.home-cta .btn-academic:hover,
+.home-cta .btn-creative:hover,
+.home-cta .btn-success:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(
+    var(--primary) === var(--academic-indigo) ? 55 : var(--primary) === var(--creative-teal) ? 20 : 245,
+    var(--primary) === var(--academic-indigo) ? 48 : var(--primary) === var(--creative-teal) ? 184 : 158,
+    var(--primary) === var(--academic-indigo) ? 163 : var(--primary) === var(--creative-teal) ? 166 : 11,
+    0.35
+  );
+}
+
+/* Bridge preview nodes */
+.home-section#bridge-preview .bridge-node {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  margin: 0.25rem 0;
+  transition: var(--transition-fast);
+}
+
+.home-section#bridge-preview .bridge-node:hover {
+  background: var(--creative-emerald-light);
+}
+
+.home-section#bridge-preview .bridge-node[aria-pressed="true"] {
+  border-left-color: var(--creative-teal);
+  background: var(--creative-emerald-soft);
+  color: var(--creative-teal);
+}
+
+/* Career map section accent */
+.home-section#career-map {
+  padding: clamp(4rem, 8vw, 5.5rem) 0;
+}
+
+.home-section#career-map .home-heading {
+  margin-bottom: 1.5rem;
+}
+
+/* Role selector buttons with accent */
+.map-panel .role-btn.academic {
+  color: var(--academic-indigo);
+  border-color: var(--academic-indigo);
+}
+
+.map-panel .role-btn.creative {
+  color: var(--creative-teal);
+  border-color: var(--creative-teal);
+}
+
+.map-panel .role-btn.success {
+  color: var(--success-amber);
+  border-color: var(--success-amber);
+}
+
+.map-panel .role-btn.academic.active,
+.map-panel .role-btn.creative.active,
+.map-panel .role-btn.success.active {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  border-color: var(--primary);
+}
+
+/* Mentor placeholder */
+.mentor-grid.published-mentor-directory::before {
+  content: "Mentors needed – help shape the next generation of tech talent";
+  text-align: center;
+  max-width: 80%;
+  font-style: italic;
+  font-size: 1.1rem;
+}
+
+/* Hero value proposition accent */
+.home-hero .accent-indigo   { color: var(--academic-indigo); }
+.home-hero .accent-creative { color: var(--creative-teal); }
+.home-hero .accent-success  { color: var(--success-amber); }
+
 .home-section {
   padding: clamp(3.5rem, 7vw, 5.5rem) 0;
 }

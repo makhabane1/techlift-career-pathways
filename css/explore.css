@@ -400,6 +400,58 @@
   color: var(--primary-dark);
 }
 
+/* --- Section accent filter pills --- */
+/* Career DNA/Map accent (indigo/blue) */
+.filter-pill-academic {
+  border-color: var(--academic-indigo);
+  color: var(--academic-indigo);
+}
+.filter-pill-academic:hover,
+.filter-pill-academic.active {
+  background: var(--academic-blue-soft);
+  color: var(--academic-indigo);
+  border-color: var(--academic-indigo);
+}
+
+/* Challenge Lab/The Bridge accent (teal/emerald) */
+.filter-pill-creative {
+  border-color: var(--creative-teal);
+  color: var(--creative-teal);
+}
+.filter-pill-creative:hover,
+.filter-pill-creative.active {
+  background: var(--creative-emerald-soft);
+  color: var(--creative-teal);
+  border-color: var(--creative-teal);
+}
+
+/* Opportunity Hub/CTAs accent (warm amber/coral) */
+.filter-pill-success {
+  border-color: var(--success-amber);
+  color: var(--success-amber);
+}
+.filter-pill-success:hover,
+.filter-pill-success.active {
+  background: var(--success-amber-soft);
+  color: var(--success-amber);
+  border-color: var(--success-amber);
+}
+
+/* Card accent classes */
+.card-accent-indigo   { border-color: var(--academic-indigo); background: var(--academic-blue-soft); }
+.card-accent-teal     { border-color: var(--creative-teal); background: var(--creative-emerald-soft); }
+.card-accent-amber    { border-color: var(--success-amber); background: var(--success-amber-soft); }
+
+/* Empty state with accent color */
+.empty-state-academic   { border-left: 4px solid var(--academic-indigo); }
+.empty-state-creative   { border-left: 4px solid var(--creative-teal); }
+.empty-state-success    { border-left: 4px solid var(--success-amber); }
+
+/* Progress indicator accents */
+.progress-academic .progress-fill { background: var(--academic-indigo); }
+.progress-creative .progress-fill { background: var(--creative-teal); }
+.progress-success .progress-fill { background: var(--success-amber); }
+
 .source-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

@@ -97,7 +97,7 @@
 }
 
 .theme-toggle:focus-visible {
-  outline: 3px solid rgba(29, 78, 216, 0.35);
+  outline: 3px solid var(--primary-soft);
   outline-offset: 2px;
 }
 
@@ -169,6 +169,75 @@
   .nav-actions {
     gap: 16px;
   }
+}
+
+/* --- Section accent buttons & pills --- */
+/* Career DNA/Map accent (indigo/blue) */
+.btn-academic { background: var(--academic-indigo); color: white; box-shadow: 0 4px 14px rgba(55, 48, 163, 0.35); }
+.btn-academic:hover { background: var(--academic-indigo); transform: translateY(-1px); box-shadow: 0 8px 22px rgba(55, 48, 163, 0.45); }
+.btn-academic:focus-visible { outline: 3px solid var(--academic-blue-soft); outline-offset: 2px; }
+
+/* Challenge Lab/The Bridge accent (teal/emerald) */
+.btn-creative { background: var(--creative-teal); color: white; box-shadow: 0 4px 14px rgba(20, 184, 166, 0.35); }
+.btn-creative:hover { background: var(--creative-teal); transform: translateY(-1px); box-shadow: 0 8px 22px rgba(20, 184, 166, 0.45); }
+.btn-creative:focus-visible { outline: 3px solid var(--creative-emerald-soft); outline-offset: 2px; }
+
+/* Opportunity Hub/CTAs accent (warm amber/coral) */
+.btn-success { background: var(--success-amber); color: #fff; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35); }
+.btn-success:hover { background: var(--success-amber); transform: translateY(-1px); box-shadow: 0 8px 22px rgba(245, 158, 11, 0.45); }
+.btn-success:focus-visible { outline: 3px solid var(--success-amber-soft); outline-offset: 2px; }
+
+/* Secondary accent variants */
+.btn-academic-secondary { background: var(--academic-blue-soft); color: var(--academic-indigo); border: 1px solid var(--academic-indigo); }
+.btn-academic-secondary:hover { background: var(--academic-blue-light); color: var(--academic-indigo); }
+.btn-creative-secondary { background: var(--creative-emerald-soft); color: var(--creative-teal); border: 1px solid var(--creative-teal); }
+.btn-creative-secondary:hover { background: var(--creative-emerald-light); color: var(--creative-teal); }
+.btn-success-secondary { background: var(--success-amber-soft); color: var(--success-amber); border: 1px solid var(--success-amber); }
+.btn-success-secondary:hover { background: var(--success-coral-light); color: var(--success-amber); }
+
+/* Filter pills with section accents */
+.filter-pill-academic {
+  border-color: var(--academic-indigo);
+  color: var(--academic-indigo);
+}
+.filter-pill-academic:hover,
+.filter-pill-academic.active {
+  background: var(--academic-blue-soft);
+  color: var(--academic-indigo);
+  border-color: var(--academic-indigo);
+}
+
+.filter-pill-creative {
+  border-color: var(--creative-teal);
+  color: var(--creative-teal);
+}
+.filter-pill-creative:hover,
+.filter-pill-creative.active {
+  background: var(--creative-emerald-soft);
+  color: var(--creative-teal);
+  border-color: var(--creative-teal);
+}
+
+.filter-pill-success {
+  border-color: var(--success-amber);
+  color: var(--success-amber);
+}
+.filter-pill-success:hover,
+.filter-pill-success.active {
+  background: var(--success-amber-soft);
+  color: var(--success-amber);
+  border-color: var(--success-amber);
+}
+
+/* Focus-visible improvements for accent buttons */
+.btn-academic:focus-visible,
+.btn-creative:focus-visible,
+.btn-success:focus-visible,
+.filter-pill-academic:focus-visible,
+.filter-pill-creative:focus-visible,
+.filter-pill-success:focus-visible {
+  outline: 3px solid var(--primary-soft);
+  outline-offset: 2px;
 }
 
 @media (max-width: 560px) {
