@@ -73,6 +73,41 @@
   padding-top: 0.2rem;
 }
 
+/* Numbered start steps (Career DNA, Challenge Lab, Opportunity Hub) */
+.home-start.numeric li {
+  position: relative;
+  padding-left: 3rem;
+  min-height: 3rem;
+}
+
+.home-start.numeric li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.9rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: white;
+  z-index: 1;
+}
+
+.home-start.numeric a {
+  grid-template-columns: 1.5rem 1fr;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.home-start.numeric span:last-child {
+  font-size: 0.9rem;
+}
+
+/* Active/hover state for start steps */
+.home-start.numeric a:hover {
+  background: var(--surface-alt);
+}
+
 .home-section {
   padding: clamp(3.5rem, 7vw, 5.5rem) 0;
 }
@@ -105,6 +140,59 @@
 .home-note {
   color: var(--text-soft);
   max-width: 40ch;
+}
+
+/* Hero CTA section */
+.home-cta {
+  padding: clamp(3.5rem, 7vw, 5rem) 0;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.home-cta-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.home-cta h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 3.6vw, 2.5rem);
+  line-height: 1.15;
+  margin: 0;
+  max-width: 24ch;
+}
+
+/* Responsive: single column on smaller screens */
+@media (max-width: 860px) {
+  .home-hero-grid,
+  .home-split,
+  .home-section .career-map-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-section .career-map-layout > *,
+  .home-section .career-map {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .home-routes a {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+
+  .home-cta-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .home-cta h2 {
+    max-width: none;
+  }
 }
 
 .home-routes,
@@ -291,4 +379,78 @@
 .bridge-detail p {
   margin: 0.3rem 0;
   color: var(--text-soft);
+}
+
+/* Homepage Career map section */
+.home-section#career-map {
+  padding: clamp(4rem, 8vw, 5.5rem) 0;
+}
+
+.home-section#career-map .home-heading {
+  margin-bottom: 1.5rem;
+}
+
+/* Role selector buttons */
+.map-panel .role-btn {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition: all 0.2s ease;
+  margin-right: 6px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+}
+
+.map-panel .role-btn.active,
+.map-panel .role-btn:hover {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  border-color: var(--primary);
+}
+
+/* Active state for selected role */
+.map-panel .role-btn.active {
+  background: var(--primary);
+  color: white;
+}
+
+/* Mentor placeholder */
+.mentor-grid.published-mentor-directory {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-soft);
+}
+
+.mentor-grid.published-mentor-directory::before {
+  content: "Mentors needed – help shape the next generation of tech talent";
+  text-align: center;
+  max-width: 80%;
+  font-style: italic;
+  font-size: 1.1rem;
+}
+
+/* Homepage Bridge preview */
+.home-section#bridge-preview {
+  padding: clamp(3rem, 6vw, 4rem) 0;
+  border-top: none;
+}
+
+/* Bridge nodes specifically in homepage context */
+.home-section#bridge-preview .bridge-node {
+  border-radius: var(--radius);
+  margin: 0.25rem 0;
+}
+
+.home-section#bridge-preview .bridge-node[aria-pressed="true"] {
+  border-left-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
 }
