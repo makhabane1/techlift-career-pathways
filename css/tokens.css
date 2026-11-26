@@ -1,8 +1,9 @@
 /* Design tokens: warm paper, cobalt ink, and one restrained lime accent.
-   Dark values live in theme.css. */
+   Dark values live in theme.css. Established type scale and spacing rhythm. */
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap");
 
 :root {
+  /* --color tokens -- */
   --bg: #f4efe4;
   --bg-strong: #ebe3d1;
   --surface: #fffdf8;
@@ -20,16 +21,37 @@
   --shadow: 0 1px 0 rgba(21, 24, 31, 0.06), 0 22px 44px -28px rgba(21, 24, 31, 0.28);
   --radius: 14px;
   --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
   --container: 1200px;
-  --space-1: 8px;
-  --space-2: 12px;
-  --space-3: 16px;
-  --space-4: 20px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
-  --space-8: 64px;
+
+  /* --spacing scale (4px increment rhythm) -- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+
+  /* --type scale (modular scale: ratio 1.25) -- */
+  --type-xs: 0.75rem;      /* 12px */
+  --type-sm: 0.875rem;     /* 14px */
+  --type-base: 1rem;       /* 16px */
+  --type-lg: 1.25rem;      /* 20px */
+  --type-xl: 1.5rem;       /* 24px */
+  --type-2xl: 1.875rem;    /* 30px */
+  --type-3xl: 2.25rem;     /* 36px */
+  --type-4xl: 3rem;        /* 48px */
+  --type-5xl: 4rem;        /* 64px */
+
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --font-sans: "Inter", Arial, sans-serif;
   --max-content: 60ch;
+
+  --transition-fast: 0.2s ease;
+  --transition-medium: 0.3s ease;
 }

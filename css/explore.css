@@ -1,32 +1,47 @@
 /* Styles for the explore pages: route builder, comparison, opportunity hub,
    and job advert decoder. */
 
+/* Type and spacing rhythm using shared tokens */
+.type-xs { font-size: var(--type-xs); line-height: 1.4; }
+.type-sm { font-size: var(--type-sm); line-height: 1.5; }
+.type-base { font-size: var(--type-base); line-height: 1.6; }
+.type-lg { font-size: var(--type-lg); line-height: 1.4; }
+.type-xl { font-size: var(--type-xl); line-height: 1.4; }
+.type-2xl { font-size: var(--type-2xl); line-height: 1.3; }
+.type-3xl { font-size: var(--type-3xl); line-height: 1.2; }
+.type-4xl { font-size: var(--type-4xl); line-height: 1.2; }
+.type-5xl { font-size: var(--type-5xl); line-height: 1.1; }
+
+.font-display { font-family: var(--font-display); }
+.font-sans { font-family: var(--font-sans); }
+
 .explore-page {
   min-height: 70vh;
 }
 
 .explore-intro {
-  padding-top: 56px;
-  padding-bottom: 24px;
+  padding-top: var(--space-7);
+  padding-bottom: var(--space-5);
 }
 
 .explore-intro h1 {
   max-width: 18ch;
-  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  font-size: var(--type-3xl);
 }
 
 .explore-intro .lede {
   max-width: 62ch;
+  font-size: var(--type-lg);
 }
 
 .notice-line {
   max-width: 62ch;
-  margin-top: 12px;
-  padding: 10px 14px;
+  margin-top: var(--space-3);
+  padding: var(--space-4) var(--space-5);
   border-left: 3px solid var(--warning);
   background: var(--surface-alt);
   color: var(--text-soft);
-  font-size: 0.9rem;
+  font-size: var(--type-sm);
 }
 
 .visually-hidden {
@@ -84,8 +99,12 @@
 
 .empty-state {
   display: grid;
-  gap: 8px;
-  padding: 28px;
+  gap: var(--space-4);
+  padding: var(--type-3xl) var(--space-5); /* 36px 24px */
+}
+
+.empty-state .eyebrow {
+  margin: 0;
 }
 
 /* Form */
@@ -324,14 +343,67 @@
 .filter-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 22px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+/* Filter pills */
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); /* 12px 16px */
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--type-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.filter-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.filter-pill.active,
+.filter-pill:hover.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.filter-pill:focus-visible {
+  outline: 3px solid var(--primary-soft);
+  outline-offset: var(--space-3);
+}
+
+/* Feature pills (secondary calls to action) */
+.filter-pill.secondary {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-soft);
+}
+
+.filter-pill.secondary:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.filter-pill.secondary.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
 }
 
 .source-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -339,15 +411,15 @@
 
 .source-card {
   display: grid;
-  gap: 8px;
-  padding: 22px;
+  gap: var(--space-3);
+  padding: var(--type-xl); /* 20px */
   border: 1px solid var(--line);
   background: var(--surface);
 }
 
 .source-card h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--type-lg);
 }
 
 .source-card a {
