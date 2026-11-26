@@ -21,19 +21,23 @@
 
   /* --Section accent palette (harmonious extensions) -- */
   /* Career DNA/Map: indigo/blue family */
-  --academic-indigo: #3730a3;
-  --academic-blue-light: #a5f3fc;
-  --academic-blue-soft: rgba(55, 48, 163, 0.1);
+  --academic-indigo: #2563eb;
+  --academic-indigo-soft: rgba(37, 99, 235, 0.1);
+  --academic-indigo-muted: #64748b;
 
   /* Challenge Lab/The Bridge: teal/emerald family */
-  --creative-teal: #14b8a6;
-  --creative-emerald-light: #67e8f9;
-  --creative-emerald-soft: rgba(20, 184, 166, 0.1);
+  --creative-teal: #0d9488;
+  --creative-teal-light: #67e8f9;
+  --creative-teal-soft: rgba(13, 148, 136, 0.1);
 
-  /* Opportunity Hub/CTAs: warm amber/coral family */
-  --success-amber: #f59e0b;
-  --success-coral-light: #f87171;
-  --success-amber-soft: rgba(245, 158, 11, 0.1);
+  /* Opportunity Hub/CTAs: warm amber */
+  --success-amber: #ea580c;
+  --success-amber-soft: rgba(234, 88, 12, 0.1);
+  --success-amber-hover: #f97316;
+
+/* Neutral accent for supporting elements */
+  --accent-neutral: #92400e;
+  --accent-neutral-soft: rgba(146, 64, 14, 0.1);
 
   /* --Success/Warning (existing) -- */
   --success: #1fa56b;
