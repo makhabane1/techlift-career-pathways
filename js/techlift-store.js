@@ -421,11 +421,73 @@ const TechLiftStore = (() => {
   const markNotificationsRead = () =>
     fetch("/api/notifications/read", { method: "POST" });
 
+  const fetchBadges = async () => {
+    const response = await fetch("/api/badges", { cache: "no-store" });
+    return response.ok ? response.json() : [];
+  };
+
+  const earnedBadgeIds = () => {
+    const user = getUser();
+    return new Set(user?.badges || []);
+  };
+
+  const fetchProgress = async () => {
+    const response = await fetch("/api/progress", { cache: "no-store" });
+    return response.ok ? response.json() : null;
+  };
+
+  // ---- Learning Journal --------------------------------------------------
+  const fetchJournal = async () => {
+    const response = await fetch("/api/journal", { cache: "no-store" });
+    return response.ok ? response.json() : [];
+  };
+
+  const addJournalEntry = async (entry) => {
+    const response = await fetch("/api/journal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entry),
+    });
+    const detail = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw new Error(detail.error || "Failed to create journal entry");
+    return detail;
+  };
+
+  const updateJournalEntry = async (id, entry) => {
+    const response = await fetch(`/api/journal/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entry),
+    });
+    const detail = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw new Error(detail.error || "Failed to update journal entry");
+    return detail;
+  };
+
+  const deleteJournalEntry = async (id) => {
+    const response = await fetch(`/api/journal/${id}`, {
+      method: "DELETE",
+    });
+    const detail = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw new Error(detail.error || "Failed to delete journal entry");
+    return detail;
+  };
+
   return {
     KEYS,
     ready,
     fetchNotifications,
     markNotificationsRead,
+    fetchBadges,
+    earnedBadgeIds,
+    fetchProgress,
+    fetchJournal,
+    addJournalEntry,
+    updateJournalEntry,
+    deleteJournalEntry,
     read,
     write,
     getAccount,

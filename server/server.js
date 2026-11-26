@@ -18,12 +18,39 @@ const ROOT = path.resolve(__dirname, "..");
 const DATA_FILE =
   process.env.TECHLIFT_DATA_FILE ||
   path.join(ROOT, "data", "techlift-data.json");
+const SESSION_FILE =
+  process.env.TECHLIFT_SESSION_FILE || path.join(ROOT, "data", "sessions.json");
 const SESSION_COOKIE = "techlift_session";
 const SESSION_DAYS = 7;
 const MAX_BODY_BYTES = 3 * 1024 * 1024;
 const MAX_PHOTO_CHARS = 1.5 * 1024 * 1024;
+
+// Security / production settings
+const IS_HTTPS = process.env.TECHLIFT_HTTPS === "true";
+const COOKIE_SECURE = IS_HTTPS;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const RATE_LIMIT_MAX_REQUESTS = 30; // per window per IP
+const AUTH_RATE_LIMIT_MAX = 5; // per window per IP for auth endpoints
+const FAILED_LOGIN_LOCKOUT = 5; // failed attempts before lockout
+const LOCKOUT_DURATION_MS = 30 * 60 * 1000; // 30 minutes
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000; // 1 hour
+const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const TRACKS = Object.keys(TechLiftChallenges.tracks);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// ---- Badges & Achievements ------------------------------------------------
+const BADGES = {
+  "first-steps": { id: "first-steps", title: "First Steps", description: "Submit your first challenge for review", icon: "🎯", category: "submission" },
+  "submission-streak-3": { id: "submission-streak-3", title: "On a Roll", description: "Submit 3 challenges", icon: "🔥", category: "submission" },
+  "submission-streak-5": { id: "submission-streak-5", title: "Going Strong", description: "Submit 5 challenges", icon: "🚀", category: "submission" },
+  "first-approval": { id: "first-approval", title: "Verified", description: "Have a challenge approved by a mentor", icon: "✅", category: "review" },
+  "skill-master": { id: "skill-master", title: "Skill Master", description: "Get 5 skills verified with a score of 3 or higher", icon: "🏆", category: "skill" },
+  "dedicated": { id: "dedicated", title: "Dedicated Learner", description: "Complete at least one challenge in every level of your track", icon: "📚", category: "track" },
+  "mentor-magnet": { id: "mentor-magnet", title: "Mentor Magnet", description: "Get work reviewed by 3 different mentors", icon: "👥", category: "review" },
+  "peer-reviewer": { id: "peer-reviewer", title: "Helpful Peer", description: "Complete 3 peer reviews", icon: "🤝", category: "community" },
+  "community-builder": { id: "community-builder", title: "Community Builder", description: "Create or join a study group, listing, or feedback request", icon: "🏘️", category: "community" },
+};
+const BADGE_LIST = Object.values(BADGES);
 const SUBMISSION_KEY = /^techliftChallenge:([a-f0-9]{16})::([a-z]+-[a-z]+)$/;
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -78,6 +105,215 @@ const validPhoto = (photo) => {
   if (!/^data:image\/(png|jpeg|webp);base64,/i.test(photo))
     fail(400, "Photo must be PNG, JPEG, or WebP");
   return photo;
+};
+
+const approvedChallengeIdsFor = (data, accountId) =>
+  new Set(
+    Object.entries(data.submissions)
+      .filter(
+        ([key, record]) =>
+          key.startsWith(`techliftChallenge:${accountId}::`) &&
+          record.review?.status === "approved",
+      )
+      .map(([, record]) => record.challengeId),
+  );
+
+const distinctApprovingMentorsFor = (data, accountId) =>
+  new Set(
+    Object.entries(data.submissions)
+      .filter(
+        ([key, record]) =>
+          key.startsWith(`techliftChallenge:${accountId}::`) &&
+          record.review?.status === "approved" &&
+          record.review?.reviewerId,
+      )
+      .map(([, record]) => record.review.reviewerId),
+  );
+
+const verifiedSkillCountFor = (data, accountId) => {
+  const skills = new Set();
+  Object.entries(data.submissions).forEach(([key, record]) => {
+    if (!key.startsWith(`techliftChallenge:${accountId}::`)) return;
+    [...(record.history || []), record].forEach((round) => {
+      if (round.review?.status !== "approved") return;
+      (round.review.rubric || [])
+        .filter((item) => Number(item.score) >= 3)
+        .forEach((item) => skills.add(item.skill));
+    });
+  });
+  return skills.size;
+};
+
+const peerReviewCountFor = (data, accountId) =>
+  data.peerReviews.filter((review) => review.reviewerId === accountId).length;
+
+const checkAndAwardBadges = (data, accountId) => {
+  const profile = data.learnerProfiles[accountId];
+  if (!profile) return [];
+  const current = new Set(profile.badges || []);
+  const earned = [];
+
+  const submissionCount = Object.entries(data.submissions).filter(
+    ([key]) => key.startsWith(`techliftChallenge:${accountId}::`),
+  ).length;
+  const approvedIds = approvedChallengeIdsFor(data, accountId);
+  const mentorCount = distinctApprovingMentorsFor(data, accountId);
+  const skillCount = verifiedSkillCountFor(data, accountId);
+  const reviewCount = peerReviewCountFor(data, accountId);
+  const hasCommunity =
+    data.community.groups.some((g) => g.memberIds?.includes(accountId)) ||
+    data.community.listings.some((l) => l.ownerId === accountId) ||
+    data.community.requests.some((r) => r.ownerId === accountId);
+
+  const checks = [
+    { id: "first-steps", condition: submissionCount >= 1 },
+    { id: "submission-streak-3", condition: submissionCount >= 3 },
+    { id: "submission-streak-5", condition: submissionCount >= 5 },
+    { id: "first-approval", condition: approvedIds.size >= 1 },
+    { id: "skill-master", condition: skillCount >= 5 },
+    {
+      id: "dedicated",
+      condition:
+        approvedIds.size >= 3 &&
+        TechLiftChallenges.levels.every((level) =>
+          [...approvedIds].some((id) => {
+            const challenge = TechLiftChallenges.find(id);
+            return challenge && challenge.level === level;
+          }),
+        ),
+    },
+    { id: "mentor-magnet", condition: mentorCount >= 3 },
+    { id: "peer-reviewer", condition: reviewCount >= 3 },
+    { id: "community-builder", condition: hasCommunity },
+  ];
+
+  checks.forEach(({ id, condition }) => {
+    if (condition && !current.has(id)) {
+      current.add(id);
+      earned.push(id);
+    }
+  });
+
+  if (earned.length > 0) {
+    profile.badges = [...current];
+    earned.forEach((badgeId) => {
+      const badge = BADGES[badgeId];
+      notify(data, accountId, `New badge earned: ${badge.title}`, "badges.html");
+    });
+  }
+
+  return earned;
+};
+
+const badgeFor = (id) => BADGES[id] || null;
+
+const computeProgress = (data, accountId) => {
+  const profile = data.learnerProfiles[accountId];
+  if (!profile) return null;
+
+  const approvedIds = approvedChallengeIdsFor(data, accountId);
+  const totalChallenges = TechLiftChallenges.levels.reduce((sum, level) => {
+    const levelChallenges = TechLiftChallenges.tracks[profile.path || "frontend"].challenges.filter(
+      (c) => c.level === level,
+    );
+    return sum + levelChallenges.length;
+  }, 0);
+
+  const completedChallenges = approvedIds.size;
+  const completionPercentage = totalChallenges > 0 ? Math.round((completedChallenges / totalChallenges) * 100) : 0;
+
+  // Count verified skills across all approved rounds
+  const verifiedSkills = new Set();
+  Object.entries(data.submissions).forEach(([key, record]) => {
+    if (!key.startsWith(`techliftChallenge:${accountId}::`)) return;
+    [...(record.history || []), record].forEach((round) => {
+      if (round.review?.status !== "approved") return;
+      (round.review.rubric || [])
+        .filter((item) => Number(item.score) >= 3)
+        .forEach((item) => verifiedSkills.add(item.skill));
+    });
+  });
+
+  // Count challenges per level
+  const challengesPerLevel = {};
+  TechLiftChallenges.levels.forEach((level) => {
+    const challenges = TechLiftChallenges.tracks[profile.path || "frontend"].challenges.filter(
+      (c) => c.level === level,
+    );
+    challengesPerLevel[level] = {
+      total: challenges.length,
+      completed: [...approvedIds].filter((id) => {
+        const challenge = TechLiftChallenges.find(id);
+        return challenge && challenge.level === level;
+      }).length,
+    };
+  });
+
+  // Calculate streak: count consecutive weeks with at least one submission
+  const submissionDates = Object.entries(data.submissions)
+    .filter(([key]) => key.startsWith(`techliftChallenge:${accountId}::`))
+    .map(([, record]) => new Date(record.submittedAt));
+  const sortedDates = submissionDates.sort((a, b) => a - b);
+  let streak = 0;
+  let currentStreak = 0;
+  const today = new Date();
+  currentStreak = Math.max(0, Math.floor((today - sortedDates[0]) / (7 * 864e5))) + 1 || 0;
+
+  // If there are submissions, calculate streak properly
+  if (sortedDates.length > 0) {
+    const weekStarts = sortedDates.map((d) => new Date(d.setDate(d.getDate() - d.getDate() % 7)));
+    const uniqueWeeks = new Set(weekStarts.map((w) => w.toISOString()));
+    streak = uniqueWeeks.size;
+  }
+
+  return {
+    completionPercentage,
+    verifiedSkillsCount: verifiedSkills.size,
+    totalChallenges,
+    completedChallenges,
+    challengesPerLevel,
+    streak,
+    lastActivity: sortedDates[sortedDates.length - 1] || null,
+  };
+};
+
+// ---- Security helpers --------------------------------------------------
+
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  ...(IS_HTTPS
+    ? {
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "Content-Security-Policy":
+          "default-src 'self'; script-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self';",
+      }
+    : {}),
+};
+
+const applySecurityHeaders = (response) => {
+  Object.entries(SECURITY_HEADERS).forEach(([key, value]) => {
+    response.setHeader(key, value);
+  });
+};
+
+// Simple in-memory rate limiter keyed by IP. Resets after the window.
+// Production should use a shared store (Redis) behind multiple server instances.
+const rateLimitState = new Map();
+const rateLimit = (ip, limit = RATE_LIMIT_MAX_REQUESTS) => {
+  const now = Date.now();
+  const entry = rateLimitState.get(ip) || { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+  let result;
+  if (now > entry.resetAt) {
+    result = { allowed: true, remaining: limit - 1, state: { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS } };
+  } else if (entry.count >= limit) {
+    result = { allowed: false, remaining: 0, state: entry };
+  } else {
+    result = { allowed: true, remaining: limit - entry.count - 1, state: { count: entry.count + 1, resetAt: entry.resetAt } };
+  }
+  rateLimitState.set(ip, result.state);
+  return result;
 };
 
 // ---- Data --------------------------------------------------------------
@@ -162,6 +398,87 @@ const cookieValue = (request, name) => {
     if (key === name) return rest.join("=");
   }
   return null;
+};
+
+// ---- Session persistence -----------------------------------------------
+
+const loadSessions = (file = SESSION_FILE) => {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+};
+
+const saveSessions = (file = SESSION_FILE, sessions) => {
+  const temp = `${file}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify(sessions, null, 2));
+  fs.renameSync(temp, file);
+};
+
+// ---- Failed login tracking ---------------------------------------------
+
+// In-memory map of email -> { count, lockedUntil }. Production should
+// persist this and share it across server instances.
+const failedLogins = new Map();
+
+const recordFailedLogin = (email) => {
+  const now = Date.now();
+  const entry = failedLogins.get(email) || { count: 0, lockedUntil: 0 };
+  entry.count += 1;
+  if (entry.count >= FAILED_LOGIN_LOCKOUT) {
+    entry.lockedUntil = now + LOCKOUT_DURATION_MS;
+  }
+  failedLogins.set(email, entry);
+};
+
+const clearFailedLogins = (email) => {
+  failedLogins.delete(email);
+};
+
+const isLoginLocked = (email) => {
+  const entry = failedLogins.get(email);
+  return !!(entry && entry.lockedUntil > Date.now());
+};
+
+// ---- Password reset & email verification --------------------------------
+
+const generateToken = () => crypto.randomBytes(32).toString("hex");
+
+const passwordResetTokens = new Map(); // token -> { email, expiresAt }
+const emailVerifyTokens = new Map(); // token -> { accountId, expiresAt }
+
+const createPasswordResetToken = (email) => {
+  const token = generateToken();
+  passwordResetTokens.set(token, {
+    email,
+    expiresAt: Date.now() + PASSWORD_RESET_TTL_MS,
+  });
+  return token;
+};
+
+const consumePasswordResetToken = (token) => {
+  const entry = passwordResetTokens.get(token);
+  if (!entry || entry.expiresAt < Date.now()) return null;
+  passwordResetTokens.delete(token);
+  return entry.email;
+};
+
+const createEmailVerifyToken = (accountId) => {
+  const token = generateToken();
+  emailVerifyTokens.set(token, {
+    accountId,
+    expiresAt: Date.now() + EMAIL_VERIFY_TTL_MS,
+  });
+  return token;
+};
+
+const consumeEmailVerifyToken = (token) => {
+  const entry = emailVerifyTokens.get(token);
+  if (!entry || entry.expiresAt < Date.now()) return null;
+  emailVerifyTokens.delete(token);
+  return entry.accountId;
 };
 
 // ---- Records shown to each role ----------------------------------------
@@ -696,6 +1013,8 @@ const saveLearnerProfile = (data, account, value) => {
       current.portfolio,
       text(value.fullName ?? current.fullName ?? account.name, 100, "Name"),
     ),
+    badges: current?.badges || [],
+    progress: computeProgress(data, account.id),
   };
 };
 
@@ -919,6 +1238,7 @@ const savePeerReviews = (data, account, list) => {
       );
     }
   });
+  checkAndAwardBadges(data, account.id);
 };
 
 const routeKvWrite = (data, account, key, value) => {
@@ -946,6 +1266,7 @@ const routeKvWrite = (data, account, key, value) => {
       match[2],
       value,
     );
+    checkAndAwardBadges(data, account.id);
     const challenge = TechLiftChallenges.find(match[2]);
     data.accounts
       .filter((item) => item.role === "mentor")
@@ -959,7 +1280,12 @@ const routeKvWrite = (data, account, key, value) => {
       );
     return;
   }
-  if (account.role === "mentor") return saveReview(data, account, key, value);
+  if (account.role === "mentor") {
+    const learnerId = SUBMISSION_KEY.exec(key)?.[1];
+    saveReview(data, account, key, value);
+    if (learnerId) checkAndAwardBadges(data, learnerId);
+    return;
+  }
   fail(403, "You can only change your own work");
 };
 
@@ -1257,10 +1583,15 @@ const serveStatic = (request, response, pathname) => {
   });
 };
 
-const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) => {
+const createServer = ({ file = DATA_FILE, sessionFile = SESSION_FILE, moderators = MODERATOR_EMAILS } = {}) => {
   const data = loadData(file);
   const persist = createPersister(file);
-  const sessions = new Map();
+  const diskSessions = loadSessions(sessionFile);
+  const sessions = new Map(Object.entries(diskSessions));
+
+  const saveSessionsToDisk = () => {
+    saveSessions(sessionFile, Object.fromEntries(sessions));
+  };
 
   const currentAccount = (request) => {
     const token = cookieValue(request, SESSION_COOKIE);
@@ -1268,6 +1599,7 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
     if (!session) return null;
     if (session.expires < Date.now()) {
       sessions.delete(token);
+      saveSessionsToDisk();
       return null;
     }
     return (
@@ -1281,25 +1613,35 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
       accountId: account.id,
       expires: Date.now() + SESSION_DAYS * 864e5,
     });
+    saveSessionsToDisk();
     response.setHeader(
       "Set-Cookie",
-      `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_DAYS * 86400}`,
+      `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_DAYS * 86400}${COOKIE_SECURE ? "; Secure" : ""}`,
     );
   };
 
   const endSession = (request, response) => {
     const token = cookieValue(request, SESSION_COOKIE);
-    if (token) sessions.delete(token);
+    if (token) {
+      sessions.delete(token);
+      saveSessionsToDisk();
+    }
     response.setHeader(
       "Set-Cookie",
-      `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
+      `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${COOKIE_SECURE ? "; Secure" : ""}`,
     );
   };
 
   const requireAccount = (request) => {
     const account = currentAccount(request);
     if (!account) fail(401, "Log in to continue");
+    if (!account.emailVerified) fail(403, "Please verify your email before continuing");
     return account;
+  };
+
+  const requireUnverifiedOrAccount = (request) => {
+    const account = currentAccount(request);
+    return account || null;
   };
 
   const signup = async (response, role, body) => {
@@ -1321,6 +1663,7 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
       role,
       salt,
       passwordHash: hash,
+      emailVerified: false,
       createdAt: new Date().toISOString(),
     };
     data.accounts.push(account);
@@ -1338,8 +1681,17 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
     }
 
     await persist(data);
+
+    // Email verification: issue a token the client can use to verify.
+    const verifyToken = createEmailVerifyToken(account.id);
+    // In production, send this token by email. For this prototype the
+    // token is returned so the client can call /api/auth/verify-email directly.
     startSession(response, account);
-    sendJson(response, 201, publicAccount(account));
+    sendJson(response, 201, {
+      ...publicAccount(account),
+      emailVerified: false,
+      verifyToken, // remove in production; only for prototype convenience
+    });
   };
 
   return http.createServer(async (request, response) => {
@@ -1347,6 +1699,24 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
     const { pathname } = url;
 
     try {
+      // Apply security headers to every response.
+      applySecurityHeaders(response);
+
+      // General rate limiting for API routes.
+      if (pathname.startsWith("/api/")) {
+        const ip = request.socket.remoteAddress || "unknown";
+        const limit = rateLimit(ip);
+        response.setHeader("RateLimit-Remaining", String(limit.remaining));
+        if (!limit.allowed) {
+          response.writeHead(429, {
+            "Content-Type": "application/json; charset=utf-8",
+            "Retry-After": Math.ceil((limit.state.resetAt - Date.now()) / 1000),
+          });
+          response.end(JSON.stringify({ error: "Too many requests" }));
+          return;
+        }
+      }
+
       if (pathname === "/api/auth/signup" && request.method === "POST") {
         const body = await readJson(request);
         const role = body?.role === "mentor" ? "mentor" : "learner";
@@ -1361,11 +1731,66 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
         const account = data.accounts.find((item) => item.email === email);
         const password =
           typeof body?.password === "string" ? body.password : "";
+
+        if (isLoginLocked(email)) {
+          fail(403, "Account temporarily locked due to failed login attempts");
+        }
+
         if (!account || !(await passwordMatches(password, account))) {
+          recordFailedLogin(email);
           fail(401, "Email or password is incorrect");
         }
+
+        clearFailedLogins(email);
+
+        if (!account.emailVerified) {
+          fail(403, "Please verify your email before signing in");
+        }
+
         startSession(response, account);
         return sendJson(response, 200, publicAccount(account));
+      }
+
+      if (pathname === "/api/auth/verify-email" && request.method === "POST") {
+        const body = await readJson(request);
+        const token = typeof body?.token === "string" ? body.token : "";
+        if (!token) fail(400, "Verification token is required");
+        const accountId = consumeEmailVerifyToken(token);
+        if (!accountId) fail(400, "Invalid or expired verification token");
+        const account = data.accounts.find((item) => item.id === accountId);
+        if (!account) fail(404, "Account not found");
+        account.emailVerified = true;
+        await persist(data);
+        return sendJson(response, 200, { ok: true, emailVerified: true });
+      }
+
+      if (pathname === "/api/auth/password-reset/request" && request.method === "POST") {
+        const body = await readJson(request);
+        const email = String(body?.email ?? "").trim().toLowerCase();
+        if (!EMAIL.test(email)) fail(400, "Enter a valid email address");
+        const account = data.accounts.find((item) => item.email === email);
+        // Always return 200 to avoid email enumeration.
+        if (!account) return sendJson(response, 200, { ok: true });
+        const token = createPasswordResetToken(email);
+        // In production, send this token by email. Returned here for the prototype.
+        return sendJson(response, 200, { ok: true, resetToken: token });
+      }
+
+      if (pathname === "/api/auth/password-reset/confirm" && request.method === "POST") {
+        const body = await readJson(request);
+        const token = typeof body?.token === "string" ? body.token : "";
+        const password = typeof body?.password === "string" ? body.password : "";
+        if (!token) fail(400, "Reset token is required");
+        if (password.length < 8) fail(400, "Password must be at least 8 characters");
+        const email = consumePasswordResetToken(token);
+        if (!email) fail(400, "Invalid or expired reset token");
+        const account = data.accounts.find((item) => item.email === email);
+        if (!account) fail(404, "Account not found");
+        const { salt, hash } = await hashPassword(password);
+        account.salt = salt;
+        account.passwordHash = hash;
+        await persist(data);
+        return sendJson(response, 200, { ok: true });
       }
 
       if (pathname === "/api/auth/logout" && request.method === "POST") {
@@ -1389,6 +1814,99 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
         );
         await persist(data);
         return sendJson(response, 200, { ok: true });
+      }
+
+      if (pathname === "/api/badges" && request.method === "GET") {
+        const account = currentAccount(request);
+        const earned = account
+          ? new Set((data.learnerProfiles[account.id]?.badges || []))
+          : new Set();
+        return sendJson(
+          response,
+          200,
+          BADGE_LIST.map((badge) => ({
+            ...badge,
+            earned: earned.has(badge.id),
+          })),
+        );
+      }
+if (pathname === "/api/progress" && request.method === "GET") {
+        const account = currentAccount(request);
+        const progress = account ? computeProgress(data, account.id) : null;
+        return sendJson(response, 200, progress);
+      }
+
+      // ---- Learning Journal ---------------------------------------------
+      if (pathname === "/api/journal" && request.method === "GET") {
+        const account = requireAccount(request);
+        const profile = data.learnerProfiles[account.id] || {};
+        return sendJson(response, 200, profile.journal || []);
+      }
+
+      if (pathname === "/api/journal" && request.method === "POST") {
+        const account = requireAccount(request);
+        const body = await readJson(request);
+        const title = text(body?.title ?? "", 100, "Title");
+        const content = text(body?.content ?? "", 3000, "Content");
+        const mood = body?.mood && ["reflective", "motivated", "frustrated", "proud", "tired", "focused"].includes(body.mood)
+          ? body.mood
+          : "reflective";
+        const tags = Array.isArray(body?.tags)
+          ? body.tags.slice(0, 5).map((t) => text(String(t), 30, "Tag")).filter(Boolean)
+          : [];
+        const entry = {
+          id: crypto.randomBytes(8).toString("hex"),
+          title,
+          content,
+          mood,
+          tags,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        const profile = data.learnerProfiles[account.id] || {};
+        profile.journal = [entry, ...(profile.journal || [])].slice(0, 100);
+        data.learnerProfiles[account.id] = profile;
+        await persist(data);
+        return sendJson(response, 201, entry);
+      }
+
+      if (pathname.startsWith("/api/journal/") && (request.method === "PUT" || request.method === "DELETE")) {
+        const account = requireAccount(request);
+        const id = pathname.slice("/api/journal/".length);
+        const profile = data.learnerProfiles[account.id] || {};
+        const entries = profile.journal || [];
+        const index = entries.findIndex((entry) => entry.id === id);
+        if (index === -1) fail(404, "Journal entry not found");
+
+        if (request.method === "DELETE") {
+          entries.splice(index, 1);
+          profile.journal = entries;
+          data.learnerProfiles[account.id] = profile;
+          await persist(data);
+          return sendJson(response, 200, { ok: true });
+        }
+
+        const body = await readJson(request);
+        const title = text(body?.title ?? "", 100, "Title");
+        const content = text(body?.content ?? "", 3000, "Content");
+        const mood = body?.mood && ["reflective", "motivated", "frustrated", "proud", "tired", "focused"].includes(body.mood)
+          ? body.mood
+          : entries[index].mood;
+        const tags = Array.isArray(body?.tags)
+          ? body.tags.slice(0, 5).map((t) => text(String(t), 30, "Tag")).filter(Boolean)
+          : entries[index].tags || [];
+        entries[index] = {
+          ...entries[index],
+          title,
+          content,
+          mood,
+          tags,
+          updatedAt: new Date().toISOString(),
+        };
+        profile.journal = entries;
+        data.learnerProfiles[account.id] = profile;
+        await persist(data);
+        return sendJson(response, 200, entries[index]);
       }
 
       if (pathname === "/api/state" && request.method === "GET") {
@@ -1523,13 +2041,17 @@ const createServer = ({ file = DATA_FILE, moderators = MODERATOR_EMAILS } = {}) 
   });
 };
 
-module.exports = { createServer };
+module.exports = { createServer, resetRateLimit: () => rateLimitState.clear() };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || "127.0.0.1";
-  createServer().listen(port, host, () => {
-    console.log(`TechLift running at http://${host}:${port}`);
+  const server = createServer();
+  server.listen(port, host, () => {
+    const protocol = IS_HTTPS ? "https" : "http";
+    console.log(`TechLift running at ${protocol}://${host}:${port}`);
     console.log(`Data file: ${DATA_FILE}`);
+    console.log(`Session file: ${SESSION_FILE}`);
+    console.log(`Secure cookie: ${COOKIE_SECURE}`);
   });
 }

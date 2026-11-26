@@ -34,4 +34,44 @@ document.addEventListener("DOMContentLoaded", () => {
   );
 
   map.select("frontend", "fe-js");
+
+  // Fetch and display learning progress
+  const progressPanel = document.getElementById("progressPanel");
+  const progressDetails = document.getElementById("progressDetails");
+  const progressFill = document.querySelector(".progress-fill");
+  const progressPercent = document.querySelector(".progress-percent");
+
+  if (progressPanel) {
+    TechLiftStore.fetchProgress().then((progress) => {
+      if (!progress) return;
+
+      // Update completion percentage
+      if (progressPercent) {
+        progressPercent.textContent = `${progress.completionPercentage}%`;
+      }
+
+      // Update progress bar width
+      if (progressFill) {
+        progressFill.style.width = `${progress.completionPercentage}%`;
+      }
+
+      // Update progress details
+      if (progressDetails) {
+        progressDetails.innerHTML = `
+          <div class="progress-detail">
+            <span class="label">Challenges</span>
+            <strong>${progress.completedChallenges}/${progress.totalChallenges}</strong>
+          </div>
+          <div class="progress-detail">
+            <span class="label">Verified skills</span>
+            <strong>${progress.verifiedSkillsCount}</strong>
+          </div>
+          <div class="progress-detail">
+            <span class="label">Current streak</span>
+            <strong>${progress.streak} weeks</strong>
+          </div>
+        `;
+      }
+    });
+  }
 });

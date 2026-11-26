@@ -5,12 +5,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { createServer } = require("../server.js");
+const { createServer, resetRateLimit } = require("../server.js");
 
 const SKILLS = ["Responsive UI", "Visual hierarchy", "Interaction design"];
 
 // Each test gets its own server and data file.
 const start = async (options = {}) => {
+  resetRateLimit();
   const file = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "techlift-")),
     "data.json",
@@ -51,8 +52,8 @@ const request = async (app, method, url, { body, cookie } = {}) => {
   };
 };
 
-const signupLearner = (app, email, path = "frontend") =>
-  request(app, "POST", "/api/auth/signup", {
+const signupLearner = async (app, email, path = "frontend") => {
+  const response = await request(app, "POST", "/api/auth/signup", {
     body: {
       name: email.split("@")[0],
       email,
@@ -63,11 +64,28 @@ const signupLearner = (app, email, path = "frontend") =>
       availability: "5h",
     },
   });
+  // Auto-verify email for test accounts (production sends this by email).
+  if (response.json?.verifyToken) {
+    await request(app, "POST", "/api/auth/verify-email", {
+      body: { token: response.json.verifyToken },
+      cookie: response.cookie,
+    });
+  }
+  return response;
+};
 
-const signupMentor = (app, email, name) =>
-  request(app, "POST", "/api/auth/signup", {
+const signupMentor = async (app, email, name) => {
+  const response = await request(app, "POST", "/api/auth/signup", {
     body: { name, email, password: "correct-horse", role: "mentor" },
   });
+  if (response.json?.verifyToken) {
+    await request(app, "POST", "/api/auth/verify-email", {
+      body: { token: response.json.verifyToken },
+      cookie: response.cookie,
+    });
+  }
+  return response;
+};
 
 const submitWork = (app, cookie, accountId, challengeId, body) =>
   request(
@@ -1461,4 +1479,197 @@ test("moderation: authors are told when a post is hidden for review and when a m
   } finally {
     await app.close();
   }
+});
+
+// ---- Production security tests ----
+
+test("security headers are present on static responses", async () => {
+  const app = await start();
+  try {
+    const staticPage = await fetch(`${app.base}/index.html`);
+    assert.equal(staticPage.status, 200);
+    const headers = Object.fromEntries(staticPage.headers.entries());
+    assert.equal(headers["x-content-type-options"], "nosniff");
+    assert.equal(headers["x-frame-options"], "DENY");
+    assert.ok(headers["referrer-policy"]);
+    await staticPage.text();
+  } finally {
+    await app.close();
+  }
+});
+
+test("rate limiting blocks excessive API requests", async () => {
+  const app = await start();
+  try {
+    let blocked = false;
+    for (let i = 0; i < 40; i++) {
+      const res = await fetch(`${app.base}/api/state`);
+      if (res.status === 429) {
+        blocked = true;
+        assert.ok(res.headers.get("retry-after"));
+        break;
+      }
+      await res.text();
+    }
+    assert.ok(blocked, "Expected rate limiter to trigger after many requests");
+  } finally {
+    await app.close();
+  }
+});
+
+test("account lockout after repeated failed logins", async () => {
+  const app = await start();
+  try {
+    await signupLearner(app, "lockout@example.com");
+
+    for (let i = 0; i < 5; i++) {
+      const res = await request(app, "POST", "/api/auth/login", {
+        body: { email: "lockout@example.com", password: "wrong-password" },
+      });
+      assert.equal(res.status, 401);
+    }
+
+    const locked = await request(app, "POST", "/api/auth/login", {
+      body: { email: "lockout@example.com", password: "wrong-password" },
+    });
+    assert.equal(locked.status, 403);
+    assert.match(locked.json.error, /locked/);
+
+    const correctButLocked = await request(app, "POST", "/api/auth/login", {
+      body: { email: "lockout@example.com", password: "correct-horse" },
+    });
+    assert.equal(correctButLocked.status, 403);
+  } finally {
+    await app.close();
+  }
+});
+
+test("email verification is required before signing in", async () => {
+  const app = await start();
+  try {
+    const unverified = await request(app, "POST", "/api/auth/signup", {
+      body: {
+        name: "No Verify",
+        email: "unverified@example.com",
+        password: "correct-horse",
+        role: "learner",
+      },
+    });
+    assert.equal(unverified.status, 201);
+
+    const login = await request(app, "POST", "/api/auth/login", {
+      body: { email: "unverified@example.com", password: "correct-horse" },
+    });
+    assert.equal(login.status, 403);
+    assert.match(login.json.error, /verify your email/);
+
+    await request(app, "POST", "/api/auth/verify-email", {
+      body: { token: unverified.json.verifyToken },
+    });
+
+    const loginAfter = await request(app, "POST", "/api/auth/login", {
+      body: { email: "unverified@example.com", password: "correct-horse" },
+    });
+    assert.equal(loginAfter.status, 200);
+  } finally {
+    await app.close();
+  }
+});
+
+test("password reset flow: request and confirm", async () => {
+  const app = await start();
+  try {
+    await signupLearner(app, "reset@example.com");
+
+    const requestReset = await request(app, "POST", "/api/auth/password-reset/request", {
+      body: { email: "reset@example.com" },
+    });
+    assert.equal(requestReset.status, 200);
+    assert.ok(requestReset.json.resetToken, "reset token returned for prototype");
+
+    const short = await request(app, "POST", "/api/auth/password-reset/confirm", {
+      body: { token: requestReset.json.resetToken, password: "short" },
+    });
+    assert.equal(short.status, 400);
+
+    const confirm = await request(app, "POST", "/api/auth/password-reset/confirm", {
+      body: {
+        token: requestReset.json.resetToken,
+        password: "new-correct-horse",
+      },
+    });
+    assert.equal(confirm.status, 200);
+
+    const old = await request(app, "POST", "/api/auth/login", {
+      body: { email: "reset@example.com", password: "correct-horse" },
+    });
+    assert.equal(old.status, 401);
+
+    const newer = await request(app, "POST", "/api/auth/login", {
+      body: { email: "reset@example.com", password: "new-correct-horse" },
+    });
+    assert.equal(newer.status, 200);
+  } finally {
+    await app.close();
+  }
+});
+
+test("password reset with invalid token is rejected", async () => {
+  const app = await start();
+  try {
+    const bad = await request(app, "POST", "/api/auth/password-reset/confirm", {
+      body: { token: "nonexistent-token", password: "correct-horse-new" },
+    });
+    assert.equal(bad.status, 400);
+  } finally {
+    await app.close();
+  }
+});
+
+test("sessions persist across server restarts", async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "techlift-session-"));
+  const dataFile = path.join(dataDir, "data.json");
+  const sessionFile = path.join(dataDir, "sessions.json");
+
+  const server1 = createServer({ file: dataFile, sessionFile });
+  await new Promise((resolve) => server1.listen(0, "127.0.0.1", resolve));
+  const base1 = `http://127.0.0.1:${server1.address().port}`;
+
+  const signupResp = await fetch(`${base1}/api/auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Persistent",
+      email: "persistent@example.com",
+      password: "correct-horse",
+      role: "learner",
+    }),
+  });
+  const signupJson = await signupResp.json();
+  const setCookie = signupResp.headers.get("set-cookie") || "";
+  const cookieMatch = setCookie.match(/techlift_session=([^;]+)/);
+  assert.ok(cookieMatch, "session cookie set");
+  const sessionCookie = cookieMatch[0];
+
+  await fetch(`${base1}/api/auth/verify-email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: sessionCookie },
+    body: JSON.stringify({ token: signupJson.verifyToken }),
+  });
+
+  await server1.close();
+
+  const server2 = createServer({ file: dataFile, sessionFile });
+  await new Promise((resolve) => server2.listen(0, "127.0.0.1", resolve));
+  const base2 = `http://127.0.0.1:${server2.address().port}`;
+
+  const state = await fetch(`${base2}/api/state`, {
+    headers: { Cookie: sessionCookie },
+  });
+  assert.equal(state.status, 200);
+  const stateJson = await state.json();
+  assert.equal(stateJson.techliftAccount.email, "persistent@example.com");
+
+  await server2.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
 });

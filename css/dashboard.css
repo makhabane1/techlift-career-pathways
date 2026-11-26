@@ -393,3 +393,70 @@
     width: 100%;
   }
 }
+
+#progressPanel {
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+  padding: 26px;
+}
+
+.progress-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.progress-bar {
+  width: 100%;
+  height: 8px;
+  background: rgba(91, 124, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--primary);
+  width: 0%;
+  transition: width 0.8s ease;
+}
+
+.progress-percent {
+  align-self: flex-end;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--primary-dark);
+  margin-top: 0.5rem;
+}
+
+.progress-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin-top: 1rem;
+}
+
+.progress-detail {
+  text-align: center;
+}
+
+.progress-detail strong {
+  display: block;
+  font-size: 1.2rem;
+  color: var(--text);
+}
+
+.progress-detail small {
+  color: var(--text-soft);
+  font-size: 0.76rem;
+}
+
+.progress-detail .label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-soft);
+  margin-bottom: 4px;
+}
